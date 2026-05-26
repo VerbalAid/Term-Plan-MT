@@ -1,2 +1,9 @@
-# Render web service only — do not use repo-root requirements.txt (MT pipeline).
--r requirements.txt
+# Render web service — no torch/sentence-transformers (semantic disabled on Render).
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
+python-dotenv>=1.0
+pydantic>=2.0
+neo4j>=5.0
+rapidfuzz>=3.0
+openai>=1.0

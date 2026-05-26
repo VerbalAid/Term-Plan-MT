@@ -18,7 +18,7 @@ services:
       - key: PREWARM_SEMANTIC
         value: "false"
       - key: PREWARM_GRAPH
-        value: "false"
+        value: "true"
       - key: DISABLE_SEMANTIC
         value: "true"
       - key: GROUND_FUZZY_CUTOFF
@@ -41,3 +41,5 @@ services:
         sync: false
       - key: WEBAPP_PASSWORD
         sync: false
+      - key: WEBAPP_ACCESS_GATE
+        value: "0"

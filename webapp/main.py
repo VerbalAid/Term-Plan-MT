@@ -50,9 +50,10 @@ async def lifespan(_app: FastAPI):
         log.warning("Context LLM disabled (set LLM_API_KEY in webapp/.env)")
     loop = asyncio.get_running_loop()
     if os.environ.get("PREWARM_GRAPH", "").lower() in ("1", "true", "yes"):
-        loop.run_in_executor(None, lambda: get_lookup_service().prewarm_graph())
+        log.info("Prewarming MedDRA graph cache from Neo4j (first deploy may take 1–2 min)…")
+        await loop.run_in_executor(None, lambda: get_lookup_service().prewarm_graph())
     if os.environ.get("PREWARM_SEMANTIC", "").lower() in ("1", "true", "yes"):
-        loop.run_in_executor(None, lambda: get_lookup_service().prewarm_semantic())
+        await loop.run_in_executor(None, lambda: get_lookup_service().prewarm_semantic())
     yield
     from webapp import lookup as lookup_mod
 

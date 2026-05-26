@@ -39,7 +39,10 @@ _WEAK_PASSWORDS = frozenset(
 
 
 def access_gate_enabled() -> bool:
-    return bool(webapp_password())
+    # Off by default. Enable explicitly with WEBAPP_ACCESS_GATE=1.
+    # (Cursor/Render demos often want the site publicly viewable.)
+    enabled = os.environ.get("WEBAPP_ACCESS_GATE", "").lower() in ("1", "true", "yes")
+    return enabled and bool(webapp_password())
 
 
 def _env_secret(name: str) -> str:
