@@ -172,6 +172,17 @@ Interactive lookup UI (Render): see [`webapp/README.md`](webapp/README.md) and [
 python webapp/generate_secrets.py   # Render secrets
 ```
 
+### Screenshots
+
+![Webapp home](docs/webapp-images/01-home.png)
+![Login](docs/webapp-images/02-login.png)
+![Search (FR)](docs/webapp-images/03-search-fr.png)
+![Results](docs/webapp-images/04-results.png)
+![Hierarchy view](docs/webapp-images/05-hierarchy.png)
+![Parents & children](docs/webapp-images/06-parents-children.png)
+![Context LLM](docs/webapp-images/07-context-llm.png)
+![Health](docs/webapp-images/08-health.png)
+
 ---
 
 ## Reproducibility
