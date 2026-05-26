@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>MedDRA Lookup</title>
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=4" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+  <header class="header">
+    <div class="brand">
+      <span class="brand-mark">ML</span>
+      <div>
+        <h1>MedDRA Lookup</h1>
+        <p class="tagline">exact, fuzzy, semantic · FR ↔ EN</p>
+      </div>
+    </div>
+    <a class="gh-link" href="https://github.com/VerbalAid/Term-Plan-MT/tree/main/webapp" target="_blank" rel="noopener">GitHub</a>
+  </header>
+
+  <main class="main">
+    <nav class="mode-tabs" role="tablist" aria-label="Lookup mode">
+      <button type="button" class="mode-tab active" data-mode="term" role="tab" aria-selected="true">Term</button>
+      <button type="button" class="mode-tab" data-mode="context" role="tab" aria-selected="false">In context</button>
+    </nav>
+
+    <section id="panel-term" class="search-panel mode-panel" role="tabpanel">
+      <form id="search-form" class="search-form" autocomplete="off">
+        <div class="lang-toggle" role="group" aria-label="Search language">
+          <button type="button" class="lang-btn active" data-lang="auto">Auto</button>
+          <button type="button" class="lang-btn" data-lang="fr">French</button>
+          <button type="button" class="lang-btn" data-lang="en">English</button>
+        </div>
+        <div class="search-row">
+          <input
+            id="term-input"
+            type="search"
+            placeholder="French or English, e.g. pneumopathie inflammatoire"
+            spellcheck="false"
+            autofocus
+          />
+          <button type="submit" class="submit-btn" id="submit-btn">
+            <span class="btn-label">Look up</span>
+            <span class="spinner" hidden></span>
+          </button>
+        </div>
+      </form>
+      <ol class="pipeline-steps" aria-label="Lookup order">
+        <li class="pipe-step" data-step="exact">Exact</li>
+        <li class="pipe-step" data-step="fuzzy">Fuzzy</li>
+        <li class="pipe-step" data-step="semantic">Semantic</li>
+      </ol>
+      <p class="hint">LLT = most specific (level 5) · Click Parents / Children or the hierarchy bar to move up (→ SOC level 1) or down</p>
+    </section>
+
+    <section id="panel-context" class="search-panel mode-panel hidden" role="tabpanel" hidden>
+      <form id="context-form" class="search-form context-form" autocomplete="off">
+        <div class="lang-toggle context-lang" role="group" aria-label="Search language">
+          <button type="button" class="lang-btn active" data-lang="auto">Auto</button>
+          <button type="button" class="lang-btn" data-lang="fr">French</button>
+          <button type="button" class="lang-btn" data-lang="en">English</button>
+        </div>
+        <label class="field-label" for="context-input">Sentence</label>
+        <textarea
+          id="context-input"
+          rows="3"
+          placeholder="Le patient a développé une pneumopathie inflammatoire suite au traitement."
+          spellcheck="false"
+        ></textarea>
+        <label class="field-label" for="target-input">Term in sentence</label>
+        <div class="search-row">
+          <input
+            id="target-input"
+            type="search"
+            placeholder="pneumopathie inflammatoire"
+            spellcheck="false"
+          />
+          <button type="submit" class="submit-btn" id="context-submit-btn">
+            <span class="btn-label">Resolve</span>
+            <span class="spinner" hidden></span>
+          </button>
+        </div>
+      </form>
+      <p class="hint">Candidates from the graph; disambiguation when several nodes match</p>
+    </section>
+
+    <section id="status" class="status" hidden></section>
+    <section id="results" class="results" hidden></section>
+  </main>
+
+  <footer class="footer">
+    <p>MedDRA Lookup · <span id="health-dot" class="health-dot"></span> <span id="health-text">checking…</span></p>
+  </footer>
+
+  <script src="/static/app.js?v=4" type="module"></script>
+</body>
+</html>

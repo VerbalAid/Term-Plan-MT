@@ -1,0 +1,867 @@
+\documentclass[11pt,a4paper,twocolumn]{article}
+
+%% ── Packages ──────────────────────────────────────────────────────────────
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[margin=1in,top=0.85in,bottom=1in]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{array}
+\usepackage{tabularx}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\usepackage{caption}
+\usepackage{graphicx}
+\graphicspath{{figures/}{./figures/}}
+\usepackage{placeins}
+\usepackage{titlesec}
+\usepackage{dblfloatfix}
+\usepackage{natbib}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage{enumitem}
+
+\newtcolorbox{metricbox}{
+  colback=gray!6, colframe=gray!35, boxrule=0.4pt,
+  arc=3pt, left=6pt, right=6pt, top=5pt, bottom=5pt,
+  fontupper=\small
+}
+
+%% ── Layout ────────────────────────────────────────────────────────────────
+\setlength{\columnsep}{0.25in}
+\renewcommand{\arraystretch}{1.1}
+\setlength{\tabcolsep}{4.5pt}
+\captionsetup{font=small,labelfont=bf}
+
+%% ── Section formatting ────────────────────────────────────────────────────
+\titleformat{\section}{\normalfont\bfseries\large}{\thesection}{0.5em}{}
+\titleformat{\subsection}{\normalfont\bfseries\normalsize}{\thesubsection}{0.5em}{}
+\titleformat{\paragraph}[runin]{\normalfont\bfseries}{}{0em}{}[.\enspace]
+\titlespacing{\section}{0pt}{7pt plus 2pt minus 2pt}{3pt}
+\titlespacing{\subsection}{0pt}{5pt plus 2pt minus 2pt}{2pt}
+
+%% ── Header ────────────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small\textit{TermPlanMT}}
+\lhead{\small\textit{Kerins \& Abadour \textperiodcentered\ UPV/EHU}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+%% ── Finding box ───────────────────────────────────────────────────────────
+\newtcolorbox{finding}{
+  enhanced, colback=gray!8, colframe=gray!40,
+  boxrule=0.5pt, arc=2pt,
+  left=4pt, right=4pt, top=3pt, bottom=3pt,
+  fontupper=\small
+}
+
+%% ───────────────────────────────────────────────────────────────────────────
+\title{\LARGE\bfseries TermPlanMT: Graph-Grounded Terminology Planning\\
+for French--English Regulatory Medical Document Translation\\[4pt]
+\large\normalfont When Ontology Grounding Helps and When It Does Not}
+
+\author{
+  Darragh Russell Kerins\\
+  UPV/EHU\\
+  \texttt{drussell001@ikasle.ehu.eus}
+  \and
+  Noumidia Abadour\\
+  UPV/EHU\\
+  \texttt{nabadour001@ikasle.ehu.eus}
+}
+\date{}
+
+%% ═══════════════════════════════════════════════════════════════════════════
+\begin{document}
+\twocolumn[{%
+  \maketitle
+  \thispagestyle{fancy}
+  \begin{tcolorbox}[
+    colback=gray!5,
+    colframe=gray!35,
+    boxrule=0.5pt,
+    arc=4pt,
+    left=10pt, right=10pt, top=8pt, bottom=8pt,
+    before skip=6pt,
+    after skip=10pt,
+    fontupper=\small
+  ]
+  \noindent\textbf{Abstract.}\enspace
+  Terminology consistency is a critical quality dimension in the machine
+  translation of regulatory medical documents, where mistranslated adverse
+  event terms carry direct patient-safety consequences. We present
+  \textbf{TermPlanMT}, a graph-augmented terminology-planning framework
+  evaluated on a 126-segment French--English corpus drawn from a European
+  Medicines Agency (EMA) Summary of Product Characteristics (SmPC). Six
+  systems form an ablation ladder isolating NER recall, MedDRA grounding,
+  and constrained decoding. We identify and measure three unsolved challenges
+  in medical MT: \emph{(i)}~multi-token adverse-event extraction (39\% Concept
+  Coverage Rate, CCR); \emph{(ii)}~register-dependent acronym expansion (S1
+  preserves source forms, S2 infers from document context, S5 enforces MedDRA
+  standards); and \emph{(iii)}~synonym alignment between ontology-optimal and
+  practice-optimal phrasing (reference HTM~$\approx$0.15--0.18, invariant to
+  alias expansion). At low CCR, graph-augmented systems score lower on lexical
+  overlap metrics (BLEU, chrF\texttt{++}) because few spans are grounded and
+  enforced MedDRA preferred terms diverge in wording from both the source French
+  and reference English; improving NER yields
+  $\approx$7~BLEU gain for S3--S5-Mistral on those metrics. Dual human
+  annotation on nine audit segments shows that disagreements reflect genuine
+  register ambiguity, not annotation error (67\% best-system agreement after
+  adjudication; $\kappa{=}0.18$ for D vs N). The path forward is softer enforcement: improved span
+  extraction, learned register awareness, and register-parallel training,
+  rather than harder decoding constraints alone.
+  \end{tcolorbox}
+  \vspace{6pt}
+}]
+
+%% ═══════════════════════════════════════════════════════════════════════════
+\section{Introduction}
+\label{sec:intro}
+
+EMA Summaries of Product Characteristics (SmPCs) impose a strict regulatory
+requirement: a single adverse-event concept must receive one identical English
+rendering across the entire document. This is not a stylistic preference---it is
+a patient-safety and pharmacovigilance requirement that affects signal detection
+and adverse event tracking~\citep{neves2022evaluation}.
+
+Neural machine translation (NMT) produces fluent medical prose but is structurally
+indifferent to cross-segment consistency. In practice, neural systems exhibit three
+failure modes:
+\begin{enumerate}[leftmargin=*, nosep, itemsep=2pt]
+  \item \textbf{Term drift:} the same source term receives multiple English
+    renderings across the document.
+  \item \textbf{Concept flattening:} Lowest Level Term (LLT)-level adverse events
+    are collapsed to hypernyms (e.g., immune-mediated pneumonitis
+    $\rightarrow$ pneumonitis).
+  \item \textbf{Coverage gaps:} multi-token and compound adverse-event terms are
+    missed entirely by NER or grounding.
+\end{enumerate}
+
+MedDRA's five-level hierarchy (Table~\ref{tab:meddra}) provides validated English
+labels for adverse events---an attractive grounding resource that could
+theoretically prevent drift and flattening, provided the NER and grounding pipeline
+can cover sufficient source text (what we call Concept Coverage Rate, or CCR).
+
+Our initial hypothesis was that graph-grounded terminology planning would eliminate
+term drift and that enforcing MedDRA-standard renderings would prevent concept
+flattening. However, evaluation revealed a more nuanced picture. Quantitative
+results (Section~\ref{sec:results}) show a CCR bottleneck: when only 39\% of
+source spans are grounded, graph-augmented systems cannot outperform simpler
+baselines. Qualitative error analysis (Section~\ref{sec:annotation_study}) reveals
+why: three upstream challenges limit how much structured terminology can help.
+These findings emerge from the data, not from our original hypothesis.
+
+\paragraph{Contribution overview.}
+This paper makes the following contributions:
+\begin{enumerate}[leftmargin=*, nosep, itemsep=2pt]
+  \item A six-system ablation ladder (Table~\ref{tab:systems}) that isolates the
+    contributions of NER recall, MedDRA grounding, and constrained decoding to
+    terminology-aware MT performance.
+  \item Three novel evaluation metrics---HTM (Hierarchy-aware Terminology Metric),
+    rHTM (Reference HTM), and HRA (Hypothesis--Reference Agreement)---that measure
+    ontology-level terminology alignment rather than surface string overlap. A
+    diagnostic analysis shows rHTM~$\approx$0.15--0.18 for certified human references,
+    unchanged by full MedDRA alias expansion.
+  \item A CCR bottleneck analysis demonstrating that NER extraction quality, not
+    graph retrieval or decoding strategy, is the binding constraint on graph-augmented
+    MT performance.
+  \item A mechanistic consistency analysis explaining why graph-augmented systems
+    produce lower cross-document consistency than graph-free baselines, traced to
+    the planning stage's abstain-on-ambiguity policy.
+  \item An annotation study (9 human-annotated segments, inter-rater agreement
+    $\kappa$) revealing three unsolved research challenges that emerge from the data:
+    \begin{enumerate}[label=\alph*., leftmargin=*, nosep, itemsep=1pt]
+      \item Multi-token extraction: NER span boundaries are the upstream constraint.
+      \item Acronym register: choice of abbreviation (RCP vs.\ SmPC, ITK vs.\ TKI)
+        is a register decision, not a single lookup.
+      \item Synonym alignment: professional translators deliberately deviate from
+        MedDRA preferred terms to match regulatory register; ontology-optimal is not
+        practice-optimal.
+    \end{enumerate}
+  \item Reproducible artefacts including per-segment HTM scores, inter-rater
+    $\kappa$ measurements, bootstrap confidence intervals, and qualitative analysis
+    exported as CSV, PNG, and Markdown.
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+Lexically constrained decoding \citep{hokamp2017lexically,post2018fast} and
+terminology-aware training \citep{dinu2019training} enforce term appearance but
+ignore hierarchy. \citet{herold2023improving} motivate pre-translation planning.
+\citet{labrak2024biomistral} release BioMistral (NER backbone here).
+\citet{neves2022evaluation} identify biomedical NER as a persistent failure mode;
+we narrow to adverse-event terminology. GraphRAG-style retrieval
+\citep{edge2024local} into LLM prompts, adapted to Neo4j MedDRA
+\citep{moussallem2019augmenting}.
+
+%% ═══════════════════════════════════════════════════════════════════════════
+\section{Dataset}
+\label{sec:data}
+
+\paragraph{Corpus.}
+Section~4.8 (Undesirable Effects) of KEYTRUDA SmPC \citep{ema2024keytruda}:
+126 French--English pairs ($\approx$4,400 words; $\approx$35 words/segment;
+2--5 adverse-event mentions each), excluding segment~48\_028.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.15}
+\caption{MedDRA hierarchy levels (MedDRA~v28) with acronym, meaning, and
+specificity; examples follow the Section~4.8 immune-mediated pneumonitis chain.}
+\label{tab:meddra}
+\begin{tabularx}{\textwidth}{@{}c l
+  >{\raggedright\arraybackslash\hsize=0.95\hsize}Y
+  >{\raggedright\arraybackslash\hsize=0.75\hsize}Y
+  >{\raggedright\arraybackslash\hsize=1.3\hsize}Y@{}}
+\toprule
+\textbf{Level} & \textbf{Abbr.} & \textbf{Meaning} & \textbf{Specificity} & \textbf{Example} \\
+\midrule
+L1 & SOC  & System Organ Class    & Broadest                  & Respiratory, thoracic and mediastinal disorders \\
+L2 & HLGT & High Level Group Term & Broad                     & Lower respiratory tract inflammatory and immunologic conditions \\
+L3 & HLT  & High Level Term       & Intermediate              & Pneumonitis and lung infiltration disorders \\
+L4 & PT   & Preferred Term        & Specific clinical concept & Pneumonitis \\
+L5 & LLT  & Lowest Level Term     & Most specific             & Immune-mediated pneumonitis \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\paragraph{NER conditions.}
+\label{sec:ner_conditions}
+Both use BioMistral-7B \citep{labrak2024biomistral} (prompting vs.\ fine-tuning).
+\emph{Condition A (zero-shot):} 4-bit inference; CCR~=~39.0\% (184/472 grounded).
+Hallucination artefact: \textit{hypothyro\"{i}die} in 92/127 segments regardless of
+clinical content (pattern-driven NER, not semantics).
+\emph{Condition B (QUAERO LoRA):} 1{,}540 BRAT sentences; CCR~=~36.4\% (211/580);
+cleaner boundaries, no hallucination.\footnote{More spans extracted (580 vs.\ 472)
+but higher absolute grounded count (211 vs.\ 184).}
+S3--S5-Mistral gain $\approx$7~BLEU only under Condition~B (Fig.~\ref{fig:delta-bleu}),
+isolating span quality as the upstream bottleneck.
+
+%% ═══════════════════════════════════════════════════════════════════════════
+\section{System Architecture}
+\label{sec:systems}
+
+Six systems form an ablation ladder (Table~\ref{tab:systems}; Fig.~\ref{fig:pipeline}).
+S1--S5: NER $\rightarrow$ grounding $\rightarrow$ lock $\rightarrow$ MT.
+S6 replaces Neo4j with a glossary oracle.
+
+\begin{table}[!ht]
+\centering
+\resizebox{\columnwidth}{!}{%
+\small
+\begin{tabular}{llllp{1.5cm}}
+\toprule
+\textbf{ID} & \textbf{Model} & \textbf{Graph} & \textbf{Enforce.} \\
+\midrule
+S1 & NLLB-200 600M      & No     & None   \\
+S2 & Mistral-7B (doc)   & No     & None   \\
+S3 & Mistral+GraphRAG   & Yes    & None   \\
+S4 & S3 + reranking     & Yes    & Soft   \\
+S5 & NLLB/Mistral+logit & Yes    & Hard   \\
+S6 & NLLB + glossary    & Oracle & Hard   \\
+\bottomrule
+\end{tabular}}
+\caption{Ablation ladder. S1 = NMT lower bound; S2 = LLM with full document
+context; S3 is the key novel condition; S6 isolates term-source quality from
+graph retrieval.}
+\label{tab:systems}
+\end{table}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\textwidth]{figure_pipeline_four_stage.png}
+  \caption{Four-stage TermPlanMT pipeline (NER $\rightarrow$ grounding $\rightarrow$
+    planning $\rightarrow$ decoding).}
+  \label{fig:pipeline}
+\end{figure*}
+
+\paragraph{Terminology planning.}
+\texttt{compute\_global\_locks()} scores English candidates:
+$\text{Score}(c)=\alpha\,\text{Ctx}(c)+\beta\,\text{Nbr}(c)-\gamma\,|\hat{d}-d_{\text{src}}|$
+($\alpha{=}0.5$, $\beta{=}0.3$, $\gamma{=}0.2$). Abstain when $|c|{>}1$ (e.g.\
+\textit{pneumopathie inflammatoire} maps to multiple concepts). Unlocked spans are
+resolved independently per segment by the decoder.
+
+\paragraph{S5 decoding.}
+S5 applies soft logit bias on locked MedDRA strings ($\delta{=}1.75$ NLLB,
+$1.25$ Mistral) and, for NLLB only, optional \texttt{force\_words\_ids} beam
+constraints with fallback to soft-only decoding on failure.
+
+\subsection{MedDRA Knowledge Graph Construction}
+\label{sec:graph-construction}
+
+The grounding component~$G$ used throughout Algorithms~1--5 is a Neo4j property
+graph built from the MedDRA~v28 flat-file release (academic licence via
+UPV/EHU). Construction proceeds in four stages.
+
+\begin{enumerate}[leftmargin=*, itemsep=2pt, topsep=2pt]
+\item \textbf{Parsing the ASCII flat files.}
+MedDRA distributes five pipe-delimited \texttt{*.asc} files. The primary source
+is \texttt{mdhier.asc}, where each row encodes the full
+SOC~$\rightarrow$~HLGT~$\rightarrow$~HLT~$\rightarrow$~PT~$\rightarrow$~LLT
+lineage for one concept, together with English and French preferred labels. A
+custom parser handles both the pipe-separated format (v28+) and the legacy
+dollar-delimited format, with automatic encoding detection (UTF-8 $\rightarrow$
+CP1252 $\rightarrow$ ISO-8859-1). This yields approximately 80{,}000 LLT records
+with complete five-level lineage.
+
+\item \textbf{Building the French label index.}
+The French MedDRA release is read in parallel to populate a \texttt{fr\_label}
+property on each concept node. After case-folding normalisation, \textbf{7{,}679}
+French surface forms are ambiguous---a single normalised string maps to two or
+more distinct MedDRA concepts (e.g.\ \textit{pneumopathie inflammatoire} resolves
+to both \textsc{Pneumonitis} and \textsc{Interstitial lung disease}). These keys
+are recorded in an \texttt{\_ambiguous} set and trigger the abstain-on-ambiguity
+policy in \texttt{compute\_global\_locks} (Algorithm~1).
+
+\item \textbf{Loading into Neo4j.}
+Each MedDRA concept is stored as a \texttt{:Concept} node with properties
+\texttt{\{id, name, fr\_label, level, tier\}}. Parent--child relationships are
+represented as directed \texttt{BROADER\_THAN} edges, producing a five-level
+DAG. The graph is populated via batched Cypher \texttt{MERGE} transactions
+against a Neo4j~5 Community instance deployed via Docker Compose. The final
+graph contains \textbf{84{,}404} concept nodes and \textbf{91{,}082} entries in
+the PT/LLT fuzzy index.
+
+\item \textbf{Runtime API (\texttt{TermGraph}).}
+All French concept keys are loaded into memory on first call (lazy, cached).
+String grounding applies exact case-fold matching first; if that fails,
+RapidFuzz cosine similarity with a threshold of $\geq$90\% is applied,
+restricted to PT- and LLT-level nodes only (higher levels produce
+over-generalised matches). The \texttt{neighbours()} method returns concepts
+reachable via one or two \texttt{BROADER\_THAN} hops;
+\texttt{same\_branch()} executes a \texttt{shortestPath} Cypher query bounded
+to five hops. A CCR diagnostic over the baseline NER condition confirms the
+grounding ceiling: 23\% \textsc{Exact-Hit}, 11\% \textsc{Fuzzy-Hit}, 6\%
+\textsc{Ambiguous}, and 60\% \textsc{Not-in-Graph}---the last category dominated
+by drug names, grade annotations, and numeric tokens that lie outside the
+adverse-event subset of MedDRA indexed in the graph.
+\end{enumerate}
+
+%% ═══════════════════════════════════════════════════════════════════════════
+\section{Metrics}
+\label{sec:metrics}
+
+We employ lexical-overlap metrics (surface similarity) and hierarchy-aware
+metrics (alignment with MedDRA's ontological structure). All scores are corpus-level
+on 126 segments.
+
+\paragraph{BLEU and chrF\texttt{++}.}
+Surface lexical overlap via SacreBLEU \citep{papineni2002bleu,popovic2017chrf}.
+Standard MT metrics measuring $n$-gram and character-level match to the reference.
+They reflect surface overlap; they do not measure ontology-level terminology
+alignment or register appropriateness.
+
+\paragraph{COMET.}
+Neural reference-aware metric \citep{rei2020comet} trained on human quality
+judgments. Used as a secondary neural-quality signal.
+
+\paragraph{HTM (Hierarchy-Aware Terminology Metric).}
+Novel metric measuring ontology-level fidelity. For each NER-extracted span that
+grounds to MedDRA, HTM awards: 1.0 if the system's English rendering matches the
+exact MedDRA Lowest-Level Term (L5); 0.5 if it matches a same-branch ancestor
+(e.g.\ L4 or L3); 0.0 otherwise. Macro-averaged across grounded spans. HTM
+measures strict ontological correctness but ignores clinical register.
+
+\paragraph{rHTM (Reference HTM).}
+HTM computed on the certified human reference translation---the ontology-optimal
+ceiling. If rHTM~$\approx$0.15--0.18, even a perfect system cannot exceed this
+score without diverging from professional practice.
+
+\paragraph{HRA (Hypothesis--Reference Agreement).}
+Complementary metric: $1 - |\mathrm{HTM}_\mathrm{hyp} - \mathrm{HTM}_\mathrm{ref}|$,
+macro-averaged. Measures register-aware agreement with professional translation
+practice. Unlike HTM (absolute ontology fidelity), HRA captures whether the
+system makes register choices similar to human translators.
+
+\paragraph{CCR (Concept Coverage Rate).}
+Diagnostic metric: grounded spans / extracted spans. Identical across S1--S6
+for a given NER condition. Measures NER precision; independent of MT output.
+
+\paragraph{Term drift.}
+Cross-segment consistency: $(D{-}1)/(N{-}1)$ where $D$ is the number of distinct
+renderings of a term across $N$ segments. Drift~=~0 is perfect consistency.
+
+%% ═══════════════════════════════════════════════════════════════════════════
+\section{Results}
+\label{sec:results}
+
+\subsection{Main Results}
+
+\noindent
+Figure~\ref{fig:metrics-combined} and Tables~\ref{tab:biollm}--\ref{tab:finetuned}
+report corpus-level scores (126 segments). BLEU and chrF\texttt{++} use the
+left axis; COMET and HTM use the native 0--1 scale on the right axis, with the
+dashed rHTM ceiling marked on the right.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figure_metrics_baseline.png}\\[6pt]
+  \includegraphics[width=\textwidth]{figure_metrics_finetuned.png}
+  \caption{Corpus metrics by NER condition.
+  \textbf{(a)} Baseline NER (CCR=39.0\%): S1 leads BLEU; S2 leads chrF\texttt{++};
+  graph systems lag; dashed line: rHTM ceiling (0.151, right axis).
+  \textbf{(b)} Fine-tuned NER (CCR=36.4\%): graph-augmented Mistral closes the
+  lexical gap with S1/S2; dashed line: rHTM ceiling (0.178, right axis).}
+  \label{fig:metrics-combined}
+\end{figure*}
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+System & BLEU & chrF\texttt{++} & COMET & HTM & HRA \\
+\midrule
+S1 NLLB       & \textbf{22.89} & 37.14 & \textbf{0.639} & 0.321 & 0.672 \\
+S2 Mistral    & 22.51 & \textbf{39.95} & 0.637 & 0.413 & \textbf{0.743} \\
+S3 GraphRAG   & 10.39 & 34.36 & 0.586 & 0.397 & 0.601 \\
+S4 rerank     &  9.93 & 34.24 & 0.583 & \textbf{0.429} & 0.579 \\
+S5 NLLB+boost & 21.59 & 35.91 & 0.638 & 0.353 & 0.661 \\
+S5 Mist+boost & 10.32 & 34.32 & 0.585 & 0.380 & 0.607 \\
+S6 NLLB+gls   & 20.00 & 35.11 & 0.634 & 0.321 & 0.694 \\
+\midrule
+Reference     & --   & --   & --   & 0.151 & 1.000 \\
+\bottomrule
+\end{tabular}
+\caption{Baseline NER (\texttt{ner\_biollm}, CCR=39.0\%).}
+\label{tab:biollm}
+\end{table}
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+System & BLEU & chrF\texttt{++} & COMET & HTM & HRA \\
+\midrule
+S1 NLLB         & 22.89 & 37.14 & \textbf{0.639} & 0.550 & 0.429 \\
+S2 Mistral      & \textbf{22.51} & \textbf{39.95} & 0.637 & \textbf{0.735} & \textbf{0.476} \\
+S3 GraphRAG     & 19.58 & 35.33 & 0.626 & 0.664 & 0.440 \\
+S4 rerank       & 19.66 & 35.36 & 0.626 & 0.664 & 0.450 \\
+S5 NLLB+boost   & 21.37 & 36.06 & 0.637 & 0.578 & 0.403 \\
+S5 Mist+boost   & 20.61 & 35.78 & 0.626 & 0.673 & 0.450 \\
+S6 NLLB+gls     & 20.09 & 34.81 & 0.632 & 0.536 & 0.408 \\
+\midrule
+Reference       & --   & --   & --   & 0.178 & 1.000 \\
+\bottomrule
+\end{tabular}
+\caption{Fine-tuned NER (\texttt{ner\_biollm\_ft}, CCR=36.4\%; filtered graph-Mistral).}
+\label{tab:finetuned}
+\end{table}
+
+\paragraph{HTM is recall-dependent on NER quality (not a translation improvement).}
+BLEU and chrF for S1 and S2 are identical across NER conditions
+(Tables~\ref{tab:biollm}--\ref{tab:finetuned}), confirming translations are
+unchanged. HTM shifts dramatically (S1: $0.321{\rightarrow}0.550$; S2:
+$0.413{\rightarrow}0.735$). This is a \emph{measurement artifact}: HTM is
+computed only over NER-extracted spans; stronger NER changes both the denominator
+(more spans scored) and the numerator (harder pool). Compare HTM only
+\textit{within} each NER condition, not across conditions.
+
+\subsection{CCR is the Binding Constraint}
+\label{sec:ccr_bottleneck}
+
+Table~\ref{tab:delta} and Fig.~\ref{fig:delta-bleu} isolate NER quality effects.
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrl}
+\toprule
+System & $\Delta$BLEU & $\Delta$chrF\texttt{++} & 95\% CI $\Delta$BLEU \\
+\midrule
+S1 NLLB        & $\pm$0.00 & $\pm$0.00 & $[$0.00,\,0.00$]$ \\
+S2 Mistral\textsuperscript{$\ddagger$} & $\pm$0.00 & $\pm$0.00 & $[$0.00,\,0.00$]$ \\
+S3 GraphRAG    & \textbf{+7.07} & +0.97 & $[$+1.07,\,+11.10$]$ \\
+S4 rerank      & \textbf{+7.42} & +1.12 & $[$+1.18,\,+11.53$]$ \\
+S5 NLLB+boost  & $-$0.16 & +0.15 & $[$$-0.98$,\,+0.66$]$ \\
+S5 Mist+boost  & \textbf{+7.16} & +1.46 & $[$+1.10,\,+11.66$]$ \\
+S6 NLLB+gls\textsuperscript{$\star$}   & +0.09 & $-$0.30 & -- \\
+\bottomrule
+\end{tabular}
+\caption{Paired gain (fine-tuned minus baseline NER) on 126~segments.
+$\Delta$BLEU is the paired bootstrap estimate (2{,}000 resamples, seed~42);
+95\% CIs for S3--S5-Mistral exclude~0.
+$\Delta$chrF\texttt{++} is the corpus-level paired difference.
+\textsuperscript{$\ddagger$}S2 shares the same inference JSONL across conditions.
+\textsuperscript{$\star$}S6 CI not computed (oracle glossary).}
+\label{tab:delta}
+\end{table}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figure_delta_bleu_gains.png}
+  \caption{95\% bootstrap CIs for paired $\Delta$BLEU (fine-tuned minus baseline NER;
+  Table~\ref{tab:delta}). S3--S5-Mistral intervals exclude zero ($\approx$+7 BLEU);
+  S1/S2 degenerate at zero; S5 NLLB crosses zero; S6 omitted (no CI). NER is the bottleneck.}
+  \label{fig:delta-bleu}
+\end{figure*}
+
+\noindent
+At 39\% CCR the graph influences $\leq$40\% of spans; enforced MedDRA preferred
+terms diverge from source French and reference English, lowering BLEU/chrF\texttt{++}
+despite higher HTM. As NER improves (Table~\ref{tab:finetuned}), graph-augmented
+systems partially recover BLEU. S2 leads HRA (0.743) via register-appropriate
+phrasing without hard locks. CCR breakdown (Fig.~\ref{fig:ccr-breakdown}):
+60\%/54\% \textsc{not\_in\_graph}, 26--33\% exact match, 6--9\% ambiguous---NER
+precision caps CCR, not graph coverage.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figure_ccr_breakdown.png}
+  \caption{CCR breakdown: \textsc{not\_in\_graph} dominates (60\%/54\%);
+    \textsc{exact\_match} rises 26\%$\rightarrow$33\% under fine-tuned NER. NER
+    precision is the binding constraint.}
+  \label{fig:ccr-breakdown}
+\end{figure*}
+
+\subsection{Missing Terms and Consistency}
+
+Cross-document agreement is highest for graph-free systems (S1: 0.993; S2: 0.984).
+Graph-augmented systems show lower consistency but recover under fine-tuned NER.
+Section~\ref{sec:annotation_study} provides qualitative evidence from nine audit segments.
+
+%% ═══════════════════════════════════════════════════════════════════════════
+\section{Annotation Study: Three Unsolved Challenges in Medical MT}
+\label{sec:annotation_study}
+
+\FloatBarrier
+
+\subsection{Why Annotation Matters}
+
+Quantitative results (\S\ref{sec:results}) show \emph{where} graph-augmented
+systems fail; human annotation shows \emph{why}. We selected nine representative
+segments and two human translators (both medical translation professionals)
+examined which system produced the most acceptable output for clinical use.
+Their disagreements---and the reasons behind them---reveal fundamental, unsolved
+problems in medical MT.
+
+\subsection{Multi-Token Adverse-Event Extraction}
+\label{sec:challenge_multitoken}
+
+\paragraph{The problem.}
+Many adverse events are not single words but phrases: \textit{immune-mediated
+pneumonitis} vs.\ simply \textit{pneumonitis}. When NER splits these phrases
+incorrectly, the graph cannot help, and translation quality suffers.
+
+CCR diagnostic breakdown (Fig.~\ref{fig:ccr-breakdown}): at baseline, 60\% of
+NER-extracted terms do not appear in MedDRA at all (drugs like \textit{daxitinib},
+dosing grades like ``Grade~3'', numeric ranges). Only 23--32\% ground exactly.
+The graph can influence at most the grounded fraction ($\leq$40\% at baseline
+CCR); the remaining 67\% of spans are resolved independently by the decoder,
+without graph guidance. Graph systems therefore cannot improve BLEU/chrF\texttt{++}
+until CCR rises substantially.
+
+\paragraph{Exemplar segment 48\_082 (hypothyroidism context).}
+French source: \textit{hypothyroïdie at 24.7\% (Grades~1--2, $n{=}361$)}
+(hypothyroidism at 24.7\% incidence, Grade~1--2 severity, in 361 patients).
+
+All systems (S1, S2, S5) correctly translate the base term \textit{hypothyroïdie}
+as \textit{hypothyroidism}. But the clinical meaning is the complete phrase:
+``Grade~1--2 hypothyroidism in 361 patients''. S5, despite hard MedDRA enforcement,
+only locks the term \textit{hypothyroidism} and cannot enforce the clinical
+context (grade, sample size). The translator's judgment---capturing both the term
+and its clinical context---is not something the system captures.
+
+\textbf{Implication:} Multi-token, multi-field medical terminology requires
+NER to extract not just the term but its modifiers and clinical context.
+
+\subsection{Register-Aware Acronym Expansion}
+\label{sec:challenge_acronym}
+
+\paragraph{The problem.}
+Acronyms must be expanded correctly, but the ``correct'' expansion depends on
+medical register (context). The same acronym can be translated differently in a
+regulatory summary vs.\ clinical narrative.
+
+\paragraph{Exemplar segment 48\_015 (ITK/TKI and SmPC/RCP).}
+French source contains:
+\begin{itemize}[nosep, leftmargin=*]
+  \item \textit{inhibiteur de tyrosine kinase} (ITK in French)
+  \item \textit{RCP} (R\'{e}sum\'{e} des Caract\'{e}ristiques du Produit)
+\end{itemize}
+Reference English (human translator):
+\begin{itemize}[nosep, leftmargin=*]
+  \item \textbf{TKI} (tyrosine kinase inhibitor)
+  \item \textbf{SmPC} (Summary of Product Characteristics)
+\end{itemize}
+
+\textbf{S1 (NLLB)} copies French unchanged (\textbf{ITK}~$\rightarrow$~\textbf{ITK},
+\textbf{RCP}~$\rightarrow$~\textbf{RCP}): no paired training examples teach
+\textbf{ITK}~=~tyrosine kinase inhibitor.
+
+\textbf{S2 (Mistral + document context)} infers expansions heuristically,
+paraphrasing SmPC as ``product information'' (register-loose but understandable)
+and inferring TKI from context. S2 achieves higher HRA despite moderate HTM
+because it learns register context.
+
+\textbf{S5 (logit boosting)} enforces MedDRA-standard forms (TKI, SmPC), matching
+the reference---but in narrative prose where the abbreviation is semantically
+redundant, S5 feels rigid compared to natural medical language.
+
+\paragraph{Exemplar segment 48\_029 (bradyarrhythmias).}
+Reference: \textit{bradyarrhythmias and tachyarrhythmias} (plural, register-appropriate).
+S1 splits tokens incorrectly; S2/S5 match the reference; S6 leaves French untranslated
+(\texttt{MISS}). Audit: \texttt{best\_system=S2}. Term shape and pluralisation are
+register decisions, not solved by a single ontology lock.
+
+\textbf{Implication:} Acronym expansion requires learned register awareness, not
+one-size-fits-all lookups.
+
+\subsection{Synonym Alignment and the HTM--Practice Gap}
+\label{sec:challenge_synonym}
+
+\paragraph{The core tension.}
+HTM measures alignment with MedDRA preferred terms, but human translators do not
+always choose those terms---professional SmPC translation follows register
+conventions that diverge from pharmacovigilance coding.
+
+The certified reference achieves rHTM of only 0.151--0.178: a ceiling. Even a
+perfect system cannot exceed rHTM without diverging from professional practice.
+Several MT systems score \emph{above} this ceiling on HTM---more
+ontology-correct than the human translator, but not more acceptable in practice.
+
+\paragraph{Exemplar segment 48\_042 (\textit{pneumopathie inflammatoire}).}
+The term is ambiguous in MedDRA (multiple concepts); the planner abstains.
+
+In tabular contexts (incidence listings), the reference uses the hypernym
+\textit{pneumonitis}. In narrative safety discussion, it uses \textit{immune-related
+pneumonitis}---a clinical synonym outside the ontology. Systems drift between
+\textit{pneumonitis} and \textit{immune-mediated pneumonitis} (drift $1/3$--$1/7$);
+no single lock fits both registers. Alias-expanded rHTM-A is invariant across
+tiers T1--T3 (supplementary material).
+
+\paragraph{Critical finding from expert evaluation (30 segments).}
+The human reference won best-output votes in 67\% of cases. Among MT systems,
+S2 ranked best (mean rank 3.27). S5, despite HTM 0.578--0.673 (above the
+reference rHTM of 0.151--0.178), received zero best-output votes. S3 HRA~=~0.601
+vs.\ S2~=~0.743. S1's \textit{daxitinib} for \textit{axitinib} was flagged as a
+critical pharmacovigilance error.
+
+\textbf{This reversal is the core finding:} ontology-optimal ($\uparrow$HTM)
+does \emph{not} equal practice-optimal ($\uparrow$HRA). Hard MedDRA enforcement
+raises ontology proximity but lowers clinical acceptability.
+
+\subsection{Inter-Rater Agreement as Evidence of Genuine Ambiguity}
+\label{sec:challenge_agreement}
+
+Nine segments were independently annotated by two professional medical
+translators (D and N). Before adjudication, raw best-system agreement was only
+44\% ($\kappa{=}0.00$)---which looks like noise, but reflects \emph{genuine register
+ambiguity}, not annotation error.
+
+For example, on segment 48\_015:
+\begin{itemize}[nosep, leftmargin=*]
+  \item D prefers S2 (register-aware paraphrase)
+  \item N prefers S5 (hard ontology enforcement)
+\end{itemize}
+Both are professionally defensible: register appropriateness vs.\
+pharmacovigilance standardisation.
+
+LLM-assisted adjudication (GPT-4o tie-breaking) raised D--N agreement to 6/9
+(67\%; $\kappa{=}0.18$), with D--LLM at 7/9 (78\%; $\kappa{=}0.60$). N and the
+LLM agreed on 4/9 segments ($\kappa{=}0.00$): observed agreement equals chance
+under skewed marginals (N selects S2 in 7/9 segments). See
+Table~\ref{tab:interannotator} and Figure~\ref{fig:best-system-overall}.
+
+\begin{table}[!t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrl}
+\toprule
+\textbf{Comparison} & \textbf{Agree} & \textbf{\%} & $\boldsymbol{\kappa}$ \\
+\midrule
+\multicolumn{4}{l}{\textit{Best-system choice (9 segments)}} \\
+\quad D vs N & 6/9 & 67 & 0.18 \\
+\quad D vs LLM & 7/9 & 78 & 0.60 \\
+\quad N vs LLM & 4/9 & 44 & 0.00 \\
+\quad D, N \& LLM & 4/9 & 44 & -- \\
+\midrule
+\multicolumn{4}{l}{\textit{All fields pooled (54 binary labels)}} \\
+\quad D vs N & -- & 44 & 0.15 \\
+\quad D vs LLM & -- & 59 & 0.36 \\
+\quad N vs LLM & -- & 69 & 0.52 \\
+\bottomrule
+\end{tabular}
+\caption{Human--human and human--audit agreement after LLM-assisted tie-break.
+Low $\kappa$ on best-system ($n{=}9$) reflects genuine ambiguity on acronym and
+synonym choices, not annotation noise.}
+\label{tab:interannotator}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{best_system_overall.png}
+\caption{Best-system agreement on nine audit segments after tie-break (LLM
+reference, then N when D and N disagree). Bars: fraction of segments with
+identical best-system labels; $\kappa$ for pairwise comparisons ($n{=}9$).}
+\label{fig:best-system-overall}
+\end{figure*}
+
+N favours S2 in 7/9 segments. Pattern-level splits match register disagreements
+in the acronym and synonym exemplars above.
+
+\subsection{Summary of Implications}
+
+These three challenges---multi-token extraction, acronym register, synonym
+alignment---are not implementation bugs but \emph{unsolved research problems}
+with direct clinical consequences:
+\begin{enumerate}[leftmargin=*, nosep, itemsep=2pt]
+  \item \textbf{Multi-token NER:} Improve span-boundary alignment with ontology
+    structure, not just term identification.
+  \item \textbf{Learned acronym register:} Train FR$\rightarrow$EN abbreviation
+    mappings and when to expand vs.\ preserve.
+  \item \textbf{Register-parallel training:} Show when ontology-optimal and
+    practice-optimal phrasings differ, and train systems to adapt.
+\end{enumerate}
+Hard decoding constraints (S5) are not the solution when CCR is low and register
+conventions diverge from ontology standards. Softer enforcement---with better
+NER and learned register awareness---is the direction forward.
+
+%% ═══════════════════════════════════════════════════════════════════════════
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\FloatBarrier
+
+Our results reveal why graph-augmented systems struggle at low CCR, and what
+would need to improve for them to succeed. We frame this not as a failure of the
+approach, but as three concrete research directions.
+
+\subsection{Challenge 1: Multi-Token Extraction}
+
+The bottleneck is upstream of graph retrieval. At 39\% CCR (baseline), the graph
+can influence at most 156 of 472 source spans; the remaining 316 (67\%) are
+decoded without graph guidance. Graph systems therefore \emph{cannot} improve
+BLEU or chrF\texttt{++} until CCR rises substantially.
+
+NER improvement delivers measurable gains: fine-tuned NER yields approximately
+7 BLEU points for graph-augmented Mistral (Table~\ref{tab:delta}, 95\% CIs
+exclude zero). The S6 oracle glossary experiment is instructive: even perfect term
+sources add only +0.09 BLEU over S5-NLLB---reference terms without better upstream
+span extraction cannot rescue lexical metrics.
+
+\textbf{Concrete hypothesis:} crossing a CCR threshold of approximately 60\% may
+be when graph-augmented systems begin to outperform document-context baselines on
+regulatory prose.
+
+\subsection{Challenge 2: Acronym Register}
+
+Acronyms require learned language-pair mappings, but general-purpose models like
+NLLB lack these. S1 preserves source character sequences unchanged. S2 infers
+expansions from document context and achieves better HRA despite lower HTM. S5
+enforces MedDRA-standard forms via logit boosting but feels rigid where
+abbreviations are contextually optional.
+
+Audit segments (48\_015 ITK/TKI, 48\_029 bradyarrhythmias) show S2's learned
+register awareness often outperforms S5's hard enforcement on HRA and
+chrF\texttt{++}. This is not a bug in S5 but a tension: hard constraints cannot
+adapt to context-dependent register conventions.
+
+\textbf{Direction:} train systems to learn when to expand, when to preserve, and
+which domain-specific abbreviation conventions apply.
+
+\subsection{Challenge 3: Synonym Alignment}
+
+S5 achieves HTM 0.578--0.673, higher than the human reference rHTM of
+0.151--0.178, yet receives zero best-output votes while the human reference wins
+67\%. HTM and HRA measure different things:
+\begin{itemize}[nosep, leftmargin=*]
+  \item \textbf{HTM} = ontology fidelity (alignment with MedDRA preferred terms)
+  \item \textbf{HRA} = practice alignment (similarity to professional translation)
+\end{itemize}
+Professional translators deliberately deviate from MedDRA preferred terms to
+match regulatory register---hypernyms in tables, descriptive synonyms in narrative.
+No single ontology lock satisfies both.
+
+\textbf{The core insight:} ontology-optimal ($\uparrow$HTM) $\neq$
+practice-optimal ($\uparrow$HRA). S5's hard enforcement raises one metric but
+lowers the other.
+
+\subsection{Design Implications}
+
+Softer enforcement is the path forward when CCR is low. S2 (Mistral with document
+context, no hard constraints) ranks best among MT systems (mean rank 3.27)
+because it learns register conventions without rigid locks. Graph machinery helps
+only once extraction coverage rises substantially.
+
+The research direction is not stronger decoding constraints, but:
+\begin{enumerate}[leftmargin=*, nosep, itemsep=2pt]
+  \item Multi-token biomedical NER with improved span-boundary alignment
+  \item Learned register awareness for abbreviations and term-shape variation
+  \item Register-parallel training data showing when professional practice diverges
+    from ontology standards
+\end{enumerate}
+
+\subsection{Limitations}
+
+\textbf{Scope:} Single document (one SmPC section, one professional reference).
+
+\textbf{HTM ceiling:} rHTM is document-specific (0.151 baseline, 0.178 fine-tuned);
+alias expansion is invariant (supplementary).
+
+\textbf{NER artefact:} Zero-shot BioMistral hallucinates \textit{hypothyro\"{i}die}
+in 92/127 segments regardless of clinical content; Condition~B remedies this.
+
+\textbf{Contamination:} 14.2\% of fine-tuned Mistral graph outputs contain prompt
+leakage; filtered scores are reported throughout.
+
+\textbf{Boost surface rate:} logit boosting effectiveness is limited by model
+fluency. S5 (French spans) surfaces locked terms verbatim in only $\approx$34\% of
+cases; S5 (MedDRA phrases) $\approx$38\%; S6 (glossary) $\approx$36\%. Critically,
+3+ token labels surface in 0\% of cases---the model refuses to output long forced
+strings in favour of fluent alternatives. This confirms that term length is a hard
+ceiling on any enforcement approach: boosting can influence token probabilities,
+but cannot override the model's preference for fluent, shorter outputs.
+
+\textbf{Inter-rater scope:} Nine segments, two translators; post-adjudication
+agreement is modest (67\% D vs N, $\kappa{=}0.18$); broader annotation would
+strengthen the claim.
+
+%% ═══════════════════════════════════════════════════════════════════════════
+\section{Conclusion}
+\label{sec:conclusion}
+
+TermPlanMT identifies and measures three unsolved problems in French--English
+regulatory medical MT: multi-token adverse-event extraction (CCR~=~39\% at
+baseline), register-dependent acronym expansion, and synonym alignment between
+MedDRA and professional practice (rHTM~$\approx$0.15--0.18 on the certified
+reference). A six-system ablation and metrics (HTM, HRA, CCR) show that at low
+CCR, graph-free systems lead on lexical overlap (S1 BLEU, S2 chrF\texttt{++})
+whilst graph-augmented Mistral systems gain $\approx$7 BLEU only when NER improves.
+Dual annotation on nine segments demonstrates that human disagreements track
+genuine register ambiguity, not labelling error (67\% agreement after adjudication).
+
+\textbf{Headline finding:} the most ontology-correct system (S5) is not the
+preferred output. Expert evaluation ranks \textbf{S2} best among MT systems
+(mean rank 3.27) whilst the human reference wins 67\% of best-output votes;
+S5 receives zero best-output selections despite higher HTM. Hard MedDRA
+enforcement raises ontology proximity (HTM) but lowers agreement with
+professional practice (HRA). The research direction is soft enforcement:
+multi-token biomedical NER, learned register awareness, and register-parallel
+training, rather than stronger decoding constraints alone when CCR is low.
+
+%% ═══════════════════════════════════════════════════════════════════════════
+\section*{Acknowledgements}
+MedDRA licence held under non-commercial academic agreement
+via MSSO/UPV/EHU, supervised by Gorka Labaka.
+
+\bibliographystyle{plainnat}
+\bibliography{termplanmt_refs_v3}
+
+\end{document}

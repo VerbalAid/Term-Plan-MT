@@ -1,0 +1,80 @@
+# Local secrets (never commit)
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+
+# Optional: large extracted MedDRA flat files
+# data/meddra/MedAscii/
+# data/meddra/ascii-290/
+
+# Pipeline JSONL outputs (regenerate: tools/pipeline/run_pipeline.py, rerun_all.sh)
+results/**/*.jsonl
+
+# Local bulk / logs (regenerate or optional; shrink clones — see README §0)
+archive/
+# Prefer long-run logs under archive/logs/ (inside archive/, ignored with the rest).
+logs/
+
+# Unsloth JIT cache
+unsloth_compiled_cache/
+
+# Local / multi-GB checkpoints (see models/README.md)
+models/*
+!models/README.md
+
+# MedDRA release and optional training corpora (obtain under licence; see data/README.md)
+data/meddra/
+data/QUAERO_FrenchMed/
+
+# Superseded segment JSONLs (canonical files are in section48/)
+data/section48/archive/
+
+# Large ontology NER SFT exports (regenerate; see tools/data/build_ontology_sft.py)
+data/ontology_ner_full*.jsonl
+data/ontology_ner_full*.jsonl.bak
+data/sft/
+
+# IDE / OS
+.cursor/
+.claude/
+.DS_Store
+
+# Webapp local env (secrets)
+webapp/.env
+
+# Planning cache (local)
+data/section48/planning_locks.json
+
+# pdflatex intermediates (e.g. docs/termplan_acl_snapshot.tex)
+*.aux
+docs/**/*.log
+docs/**/*.out
+
+# Ad-hoc error-analysis run logs
+error_analysis/*.log
+
+# LaTeX build artefacts
+*.aux
+*.out
+*.bbl
+*.blg
+docs/paper/*.log
+.aider*
+
+# Paper PDF: docs/paper/termplanmt_v3.pdf only (no root copies)
+/termplanmt_v3.pdf
+/docs/termplanmt_v3.pdf
+
+# Regenerable inter-annotator plots (committed copies live in docs/paper/figures/)
+error_analysis/annotations/*.png
+error_analysis/annotations/kappa_overall_summary.csv
+
+# Legacy docs figure dump (use docs/paper/figures/ and results/*/figures/)
+docs/figures/*.png
+!docs/figures/term-plan-mt-qr.png
+
+# Superseded paper figures (use figure_metrics_* in docs/paper/figures/)
+docs/paper/figures/comparison_metrics_grouped_*.png

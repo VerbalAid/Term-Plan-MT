@@ -1,0 +1,32 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\begin{document}
+\title{\textbf{TermPlanMT --- Supplementary Material}}
+\author{Darragh Russell Kerins and Noumidia Abadour}
+\date{}
+\maketitle
+
+\section{rHTM-A Alias Expansion (Table~6 in main paper)}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lp{4.5cm}rr}
+\toprule
+Tier & Accepts & Low & Hi \\
+\midrule
+T1 & Exact LLT           & 0.151 & 0.178 \\
+T2 & T1 + PT parent      & 0.151 & 0.178 \\
+T3 & T2 + branch ancestors & 0.151 & 0.178 \\
+\bottomrule
+\end{tabular}
+\caption{rHTM-A on the professional reference under three alias tiers (Low =
+baseline NER manifest; Hi = fine-tuned NER manifest). All tiers yield
+identical scores within each manifest.}
+\end{table}
+
+\end{document}
