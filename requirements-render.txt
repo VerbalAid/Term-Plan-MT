@@ -1,0 +1,4 @@
+# Render (Python runtime) entrypoint requirements.
+# Keep the actual list in webapp/requirements-render.txt
+-r webapp/requirements-render.txt
+
